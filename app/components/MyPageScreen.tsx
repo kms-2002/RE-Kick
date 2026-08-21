@@ -1,4 +1,5 @@
 import BottomNav, { TabKey } from "./BottomNav";
+import HomeButton from "./HomeButton";
 import { RIDE_HISTORY } from "../data/rides";
 
 const MENU = [
@@ -9,15 +10,20 @@ const MENU = [
 
 export default function MyPageScreen({
   onNavigate,
+  onHome,
   toast,
 }: {
   onNavigate: (tab: TabKey) => void;
+  onHome: () => void;
   toast: (msg: string) => void;
 }) {
   return (
     <>
       <div className="app-main">
-        <div className="scr-title">마이페이지</div>
+        <div className="scr-header-row">
+          <div className="scr-title">마이페이지</div>
+          <HomeButton onHome={onHome} />
+        </div>
 
         <div className="profile-row">
           <div className="avatar-lg">민</div>

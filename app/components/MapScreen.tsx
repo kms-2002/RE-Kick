@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import BottomNav, { TabKey } from "./BottomNav";
+import { IconFilter, IconLocate, IconMenu, IconRefresh, IconSearch } from "./Icons";
 
 export type Scooter = {
   id: string;
@@ -41,16 +42,21 @@ function pinImageSrc(fill: string) {
 export default function MapScreen({
   onReserve,
   onNavigate,
+  onHome,
   toast,
 }: {
   onReserve: (scooter: Scooter) => void;
   onNavigate: (tab: TabKey) => void;
+  onHome: () => void;
   toast: (msg: string) => void;
 }) {
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<Record<string, LeafletMarker>>({});
+  const userMarkerRef = useRef<LeafletMarker | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const selected = SCOOTERS.find((s) => s.id === selectedId) ?? null;
 
   useEffect(() => {
@@ -76,7 +82,7 @@ export default function MapScreen({
 
       SCOOTERS.forEach((s) => {
         const icon = L.icon({
-          iconUrl: pinImageSrc(s.battery < 15 ? "#6B7280" : "#2563EB"),
+          iconUrl: pinImageSrc(s.battery < 15 ? "#94A3AD" : "#069FDB"),
           iconSize: [34, 42],
           iconAnchor: [17, 42],
         });
@@ -87,6 +93,8 @@ export default function MapScreen({
         });
         markersRef.current[s.id] = marker;
       });
+
+      setMapReady(true);
     });
 
     return () => {
@@ -94,8 +102,43 @@ export default function MapScreen({
       mapRef.current?.remove();
       mapRef.current = null;
       markersRef.current = {};
+      userMarkerRef.current = null;
+      setMapReady(false);
     };
   }, []);
+
+  // 실제 GPS 위치 추적
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 15000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
+
+  // 내 위치 마커 표시/갱신
+  useEffect(() => {
+    if (!mapReady || !userPos) return;
+    const map = mapRef.current;
+    if (!map) return;
+    import("leaflet").then((L) => {
+      if (!mapRef.current) return;
+      const latLng: [number, number] = [userPos.lat, userPos.lng];
+      if (userMarkerRef.current) {
+        userMarkerRef.current.setLatLng(latLng);
+        return;
+      }
+      const icon = L.divIcon({
+        className: "user-dot-wrap",
+        html: '<span class="user-dot"><span class="user-dot-core"></span></span>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      userMarkerRef.current = L.marker(latLng, { icon, interactive: false, zIndexOffset: 500 }).addTo(map);
+    });
+  }, [mapReady, userPos]);
 
   useEffect(() => {
     import("leaflet").then((L) => {
@@ -104,7 +147,7 @@ export default function MapScreen({
         if (!marker) return;
         const isSelected = s.id === selectedId;
         const isLow = s.battery < 15;
-        const fill = isSelected ? "#1D4ED8" : isLow ? "#6B7280" : "#2563EB";
+        const fill = isSelected ? "#04729E" : isLow ? "#94A3AD" : "#069FDB";
         const size: [number, number] = isSelected ? [40, 49] : [34, 42];
         marker.setIcon(
           L.icon({
@@ -127,8 +170,13 @@ export default function MapScreen({
   function recenter() {
     const map = mapRef.current;
     if (!map) return;
-    map.setView(GNU_CENTER, DEFAULT_ZOOM);
-    toast("경상국립대학교 가좌캠퍼스로 이동했어요");
+    if (userPos) {
+      map.setView([userPos.lat, userPos.lng], DEFAULT_ZOOM);
+      toast("내 위치로 이동했어요");
+    } else {
+      map.setView(GNU_CENTER, DEFAULT_ZOOM);
+      toast("위치 권한이 없어 캠퍼스 중심으로 이동했어요");
+    }
   }
 
   return (
@@ -138,9 +186,14 @@ export default function MapScreen({
 
         <div className="map-topbar">
           <span className="map-pill">🛴 전동킥보드</span>
-          <button className="map-icon-btn" onClick={() => toast("메뉴는 준비 중이에요")}>
-            ☰
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="map-icon-btn" onClick={onHome} aria-label="처음으로" title="처음으로">
+              <span aria-hidden="true">↻</span>
+            </button>
+            <button className="map-icon-btn" onClick={() => toast("메뉴는 준비 중이에요")}>
+              <IconMenu />
+            </button>
+          </div>
         </div>
 
         <div className="map-zoom">
@@ -150,16 +203,16 @@ export default function MapScreen({
 
         <div className="map-fabs">
           <button className="map-icon-btn" onClick={() => toast("장소를 검색해보세요")}>
-            🔍
+            <IconSearch />
           </button>
           <button className="map-icon-btn" onClick={() => toast("새로고침했어요")}>
-            🔄
+            <IconRefresh />
           </button>
           <button className="map-icon-btn" onClick={recenter}>
-            📍
+            <IconLocate />
           </button>
           <button className="map-icon-btn" onClick={() => toast("필터는 준비 중이에요")}>
-            🎚️
+            <IconFilter />
           </button>
         </div>
       </div>

@@ -1,27 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Gauge from "./Gauge";
+import HomeButton from "./HomeButton";
+import CameraCapture, { CameraCaptureHandle } from "./CameraCapture";
 
 export default function HelmetScreen({
   scooterId,
   onBack,
   onDone,
+  onHome,
 }: {
   scooterId: string;
   onBack: () => void;
   onDone: () => void;
+  onHome: () => void;
 }) {
+  const camRef = useRef<CameraCaptureHandle>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<boolean | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
 
-  function runScan(withHelmet: boolean) {
+  async function runScan() {
     setBusy(true);
     setResult(null);
-    setTimeout(() => {
+    setErrorMsg(null);
+    setReason(null);
+
+    const frame = camRef.current?.capture();
+    if (!frame) {
       setBusy(false);
-      setResult(withHelmet);
-    }, 900);
+      setErrorMsg("카메라 화면을 아직 불러오지 못했어요. 잠시 후 다시 시도해주세요.");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/vision-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: frame, mode: "helmet" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "판별에 실패했어요.");
+      setResult(Boolean(data.pass));
+      setReason(typeof data.reason === "string" ? data.reason : null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "판별 중 오류가 발생했어요.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const showResult = result !== null && !busy;
@@ -29,11 +58,13 @@ export default function HelmetScreen({
   const color = busy ? "var(--accent)" : result === true ? "var(--pass)" : result === false ? "var(--block)" : "var(--ink-dim)";
   const note = busy
     ? "AI가 헬멧 착용 여부를 판별하고 있어요"
+    : errorMsg
+    ? errorMsg
     : result === true
-    ? "착용 확인됨"
+    ? reason ?? "착용 확인됨"
     : result === false
-    ? "미착용이 감지됐어요"
-    : "스캔을 시작해보세요";
+    ? reason ?? "미착용이 감지됐어요"
+    : "카메라에 얼굴과 헬멧이 잘 보이도록 비춰주세요";
 
   return (
     <div className="app-main">
@@ -49,8 +80,10 @@ export default function HelmetScreen({
             {scooterId} · AI 카메라가 착용 여부를 실시간으로 판별해요
           </div>
         </div>
+        <HomeButton onHome={onHome} />
       </div>
       <div className="viewfinder">
+        <CameraCapture ref={camRef} active={true} onError={setCameraError} />
         <span className="corner c-tl"></span>
         <span className="corner c-tr"></span>
         <span className="corner c-bl"></span>
@@ -61,6 +94,7 @@ export default function HelmetScreen({
             <span className="tag">{result === false ? "NO HELMET" : "HELMET OK"}</span>
           </div>
         )}
+        {cameraError && <div className="camera-fallback">📷 {cameraError}</div>}
       </div>
 
       <div className="gauge-row">
@@ -76,27 +110,14 @@ export default function HelmetScreen({
 
       <div style={{ flex: 1 }}></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {busy ? (
-          <button className="btn btn-primary" disabled>
-            판별 중…
-          </button>
-        ) : result === true ? (
+        {result === true ? (
           <button className="btn btn-primary ok" onClick={onDone}>
             주행 시작하기 →
           </button>
-        ) : result === false ? (
-          <button className="btn btn-primary" onClick={() => runScan(true)}>
-            헬멧 착용 후 다시 스캔
-          </button>
         ) : (
-          <>
-            <button className="btn btn-primary" onClick={() => runScan(true)}>
-              헬멧 착용 상태로 스캔
-            </button>
-            <button className="btn btn-ghost" onClick={() => runScan(false)}>
-              헬멧 미착용 상태로 스캔
-            </button>
-          </>
+          <button className="btn btn-primary" disabled={busy || !!cameraError} onClick={runScan}>
+            {busy ? "판별 중…" : result === false ? "다시 스캔하기" : "헬멧 착용 스캔하기"}
+          </button>
         )}
       </div>
     </div>

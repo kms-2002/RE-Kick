@@ -2,8 +2,19 @@
 
 import { useState } from "react";
 import type { Scooter } from "./MapScreen";
+import HomeButton from "./HomeButton";
 
-export default function UnlockScreen({ scooter, onBack, onFinish }: { scooter: Scooter; onBack: () => void; onFinish: () => void }) {
+export default function UnlockScreen({
+  scooter,
+  onBack,
+  onFinish,
+  onHome,
+}: {
+  scooter: Scooter;
+  onBack: () => void;
+  onFinish: () => void;
+  onHome: () => void;
+}) {
   const [unlocked, setUnlocked] = useState(false);
 
   return (
@@ -20,6 +31,7 @@ export default function UnlockScreen({ scooter, onBack, onFinish }: { scooter: S
             모든 확인이 완료되었습니다
           </div>
         </div>
+        <HomeButton onHome={onHome} />
       </div>
 
       <div className="card">
