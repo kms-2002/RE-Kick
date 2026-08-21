@@ -1,6 +1,6 @@
 // 서버에서만 호출되는 Gemini 비전 판별 헬퍼 (API 키는 절대 클라이언트로 내려보내지 않음)
 
-const DEFAULT_MODEL = "gemini-2.0-flash";
+const DEFAULT_MODEL = "gemini-3.6-flash";
 
 export type VisionCheckResult = {
   pass: boolean;
