@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import PhoneFrame from "./components/PhoneFrame";
 import Splash from "./components/Splash";
+import SignupScreen from "./components/SignupScreen";
 import MapScreen, { Scooter } from "./components/MapScreen";
 import AuthScreen from "./components/AuthScreen";
 import HelmetScreen from "./components/HelmetScreen";
@@ -13,7 +14,7 @@ import SafetyScreen from "./components/SafetyScreen";
 import Toast from "./components/Toast";
 import { TabKey } from "./components/BottomNav";
 
-type Screen = "splash" | "map" | "safety" | "history" | "mypage" | "auth" | "helmet" | "unlock";
+type Screen = "splash" | "signup" | "map" | "safety" | "history" | "mypage" | "auth" | "helmet" | "unlock";
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("splash");
@@ -36,6 +37,11 @@ export default function Home() {
     setScreen(tab === "map" ? "map" : tab);
   }
 
+  function finishSignup() {
+    toast("회원가입이 완료됐어요! 바로 이용해보세요.");
+    setScreen("map");
+  }
+
   function finishRide() {
     setReserved(null);
     setScreen("map");
@@ -48,7 +54,10 @@ export default function Home() {
 
   return (
     <PhoneFrame>
-      {screen === "splash" && <Splash onStart={() => setScreen("map")} toast={toast} />}
+      {screen === "splash" && <Splash onStart={() => setScreen("map")} onSignup={() => setScreen("signup")} />}
+      {screen === "signup" && (
+        <SignupScreen onBack={() => setScreen("splash")} onDone={finishSignup} onHome={goHome} toast={toast} />
+      )}
       {screen === "map" && <MapScreen onReserve={reserveScooter} onNavigate={goToTab} onHome={goHome} toast={toast} />}
       {screen === "safety" && <SafetyScreen onNavigate={goToTab} onHome={goHome} />}
       {screen === "history" && <HistoryScreen onNavigate={goToTab} onHome={goHome} />}

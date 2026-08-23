@@ -1,6 +1,6 @@
 import { IconHelmet, IconLocate, IconShield } from "./Icons";
 
-export default function Splash({ onStart, toast }: { onStart: () => void; toast: (msg: string) => void }) {
+export default function Splash({ onStart, onSignup }: { onStart: () => void; onSignup: () => void }) {
   return (
     <div className="splash-main">
       <div className="splash-accent" aria-hidden="true">
@@ -46,7 +46,7 @@ export default function Splash({ onStart, toast }: { onStart: () => void; toast:
           카카오로 계속하기
         </button>
         <div className="splash-links">
-          <button onClick={() => toast("회원가입은 준비 중이에요")}>처음이신가요? 회원가입</button>
+          <button onClick={onSignup}>처음이신가요? 회원가입</button>
           <span>·</span>
           <button onClick={onStart}>둘러보기</button>
         </div>
