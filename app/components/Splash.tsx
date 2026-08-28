@@ -1,6 +1,6 @@
 import { IconHelmet, IconLocate, IconShield } from "./Icons";
 
-export default function Splash({ onStart, onSignup }: { onStart: () => void; onSignup: () => void }) {
+export default function Splash({ onLogin, onSignup }: { onLogin: () => void; onSignup: () => void }) {
   return (
     <div className="splash-main">
       <div className="splash-accent" aria-hidden="true">
@@ -34,21 +34,19 @@ export default function Splash({ onStart, onSignup }: { onStart: () => void; onS
       </div>
 
       <div className="splash-actions">
-        <button className="btn btn-primary splash-cta" onClick={onStart}>
-          시작하기
+        <button className="btn google-login splash-cta" onClick={onSignup}>
+          <span className="google-mark">G</span>Google 계정으로 계속하기
+        </button>
+        <button className="btn btn-primary splash-cta" onClick={onLogin}>
+          로그인
           <span className="btn-arrow" aria-hidden="true">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
               <path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
         </button>
-        <button className="btn splash-kakao" onClick={onStart}>
-          카카오로 계속하기
-        </button>
         <div className="splash-links">
           <button onClick={onSignup}>처음이신가요? 회원가입</button>
-          <span>·</span>
-          <button onClick={onStart}>둘러보기</button>
         </div>
       </div>
     </div>

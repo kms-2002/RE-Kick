@@ -23,6 +23,13 @@ export default function HelmetScreen({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
 
+  function passDemo() {
+    setBusy(false);
+    setErrorMsg(null);
+    setResult(true);
+    setReason("데모 모드: 헬멧 착용으로 처리됨");
+  }
+
   async function runScan() {
     setBusy(true);
     setResult(null);
@@ -82,6 +89,10 @@ export default function HelmetScreen({
         </div>
         <HomeButton onHome={onHome} />
       </div>
+      <div className="safety-alert" role="alert">
+        <span>🪖</span>
+        <div><b>헬멧 착용 인증은 필수입니다.</b><br />미착용 또는 판별 불가 시 대여를 시작할 수 없어요.</div>
+      </div>
       <div className="viewfinder">
         <CameraCapture ref={camRef} active={true} onError={setCameraError} />
         <span className="corner c-tl"></span>
@@ -115,9 +126,14 @@ export default function HelmetScreen({
             주행 시작하기 →
           </button>
         ) : (
-          <button className="btn btn-primary" disabled={busy || !!cameraError} onClick={runScan}>
-            {busy ? "판별 중…" : result === false ? "다시 스캔하기" : "헬멧 착용 스캔하기"}
-          </button>
+          <>
+            <button className="btn btn-primary" disabled={busy || !!cameraError} onClick={runScan}>
+              {busy ? "판별 중…" : result === false ? "다시 스캔하기" : "헬멧 착용 스캔하기"}
+            </button>
+            <button className="btn-link" onClick={passDemo}>
+              🎤 발표용 데모: 헬멧 착용으로 처리하기
+            </button>
+          </>
         )}
       </div>
     </div>

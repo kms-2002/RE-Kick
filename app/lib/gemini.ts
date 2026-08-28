@@ -13,7 +13,7 @@ function extractBase64(dataUrlOrBase64: string) {
   return dataUrlOrBase64.startsWith("data:") && commaIndex !== -1 ? dataUrlOrBase64.slice(commaIndex + 1) : dataUrlOrBase64;
 }
 
-export async function analyzeImageWithGemini(image: string, prompt: string): Promise<VisionCheckResult> {
+export async function analyzeImageWithGemini(image: string, prompt: string, referenceImage?: string): Promise<VisionCheckResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY가 설정되지 않았어요. .env.local에 키를 추가한 뒤 서버를 재시작해주세요.");
@@ -27,7 +27,11 @@ export async function analyzeImageWithGemini(image: string, prompt: string): Pro
       contents: [
         {
           role: "user",
-          parts: [{ text: prompt }, { inlineData: { mimeType: "image/jpeg", data: extractBase64(image) } }],
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: "image/jpeg", data: extractBase64(image) } },
+            ...(referenceImage ? [{ inlineData: { mimeType: "image/jpeg", data: extractBase64(referenceImage) } }] : []),
+          ],
         },
       ],
       generationConfig: {

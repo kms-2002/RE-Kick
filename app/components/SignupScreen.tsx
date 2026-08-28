@@ -31,11 +31,13 @@ export default function SignupScreen({
   onDone,
   onHome,
   toast,
+  initialEmail,
 }: {
   onBack: () => void;
-  onDone: () => void;
+  onDone: (id: string, name: string, licenseNumber: string, facePhoto: string | null) => void;
   onHome: () => void;
   toast: (msg: string) => void;
+  initialEmail?: string;
 }) {
   const [step, setStep] = useState<Step>("terms");
 
@@ -56,7 +58,7 @@ export default function SignupScreen({
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneVerified, setPhoneVerified] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [userId, setUserId] = useState("");
+  const [userId, setUserId] = useState(initialEmail ?? "");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
 
@@ -68,12 +70,14 @@ export default function SignupScreen({
   const [licenseVerified, setLicenseVerified] = useState(false);
   const [licenseChecking, setLicenseChecking] = useState(false);
   const [licenseError, setLicenseError] = useState<string | null>(null);
-
-  // 4) 얼굴 등록
+  const [licenseMethod, setLicenseMethod] = useState<"scan" | "manual">("scan");
+  const [manualLicenseConfirmed, setManualLicenseConfirmed] = useState(false);
   const [facePhoto, setFacePhoto] = useState<string | null>(null);
   const [faceVerified, setFaceVerified] = useState(false);
   const [faceChecking, setFaceChecking] = useState(false);
   const [faceError, setFaceError] = useState<string | null>(null);
+  const [signupSaving, setSignupSaving] = useState(false);
+  const [signupError, setSignupError] = useState<string | null>(null);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const camRef = useRef<CameraCaptureHandle>(null);
@@ -86,7 +90,7 @@ export default function SignupScreen({
   const pwValid = pw.length >= 8;
   const infoValid = name.trim().length > 0 && birth.length === 8 && phoneVerified && idValid && pwValid && pw === pw2;
 
-  const licenseValid = licenseNumber.trim().length > 0 && licenseExpiry.length > 0 && licenseVerified;
+  const licenseValid = licenseNumber.trim().length > 0 && licenseExpiry.length > 0 && (licenseVerified || manualLicenseConfirmed);
 
   const activeIndex = STEPS.indexOf(step === "done" ? "face" : step);
 
@@ -94,7 +98,7 @@ export default function SignupScreen({
     if (step === "terms") return allRequiredAgreed;
     if (step === "info") return infoValid;
     if (step === "license") return licenseValid;
-    if (step === "face") return faceVerified;
+    if (step === "face") return true;
     return false;
   }, [step, allRequiredAgreed, infoValid, licenseValid, faceVerified]);
 
@@ -129,45 +133,67 @@ export default function SignupScreen({
     }
   }
 
-  async function captureAndCheck(mode: "license" | "face") {
+  async function captureAndCheck() {
     const frame = camRef.current?.capture();
     if (!frame) {
-      const msg = "카메라 화면을 아직 불러오지 못했어요. 잠시 후 다시 시도해주세요.";
-      mode === "license" ? setLicenseError(msg) : setFaceError(msg);
+      setLicenseError("카메라 화면을 아직 불러오지 못했어요. 잠시 후 다시 시도해주세요.");
       return;
     }
-    if (mode === "license") {
-      setLicenseChecking(true);
-      setLicenseError(null);
-    } else {
-      setFaceChecking(true);
-      setFaceError(null);
-    }
+    setLicenseChecking(true);
+    setLicenseError(null);
     try {
       const res = await fetch("/api/vision-check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: frame, mode }),
+        body: JSON.stringify({ image: frame, mode: "license" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "판별에 실패했어요.");
       if (!data.pass) {
         const msg = data.reason || "다시 시도해주세요.";
-        mode === "license" ? setLicenseError(msg) : setFaceError(msg);
+        setLicenseError(msg);
         return;
       }
-      if (mode === "license") {
-        setLicensePhoto(frame);
-        setLicenseVerified(true);
-      } else {
-        setFacePhoto(frame);
-        setFaceVerified(true);
-      }
+      setLicensePhoto(frame);
+      setLicenseVerified(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "판별 중 오류가 발생했어요.";
-      mode === "license" ? setLicenseError(msg) : setFaceError(msg);
+      setLicenseError(msg);
     } finally {
-      mode === "license" ? setLicenseChecking(false) : setFaceChecking(false);
+      setLicenseChecking(false);
+    }
+  }
+
+  async function captureFace() {
+    const frame = camRef.current?.capture();
+    if (!frame) { setFaceError("카메라 화면을 아직 불러오지 못했어요. 잠시 후 다시 시도해주세요."); return; }
+    setFaceChecking(true); setFaceError(null);
+    try {
+      const response = await fetch("/api/vision-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: frame, mode: "face" }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "판별에 실패했어요.");
+      if (!data.pass) { setFaceError(data.reason || "정면 얼굴이 잘 보이도록 다시 촬영해주세요."); return; }
+      setFacePhoto(frame); setFaceVerified(true);
+    } catch (error) { setFaceError(error instanceof Error ? error.message : "얼굴 등록 중 오류가 발생했어요."); }
+    finally { setFaceChecking(false); }
+  }
+
+  async function completeSignup() {
+    setSignupSaving(true);
+    setSignupError(null);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: userId, password: pw, name, licenseNumber, licenseType, licenseExpiry, facePhoto }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "회원 정보를 저장하지 못했어요.");
+      onDone(userId, name, licenseNumber, facePhoto);
+    } catch (error) {
+      setSignupError(error instanceof Error ? error.message : "회원 정보를 저장하지 못했어요.");
+    } finally {
+      setSignupSaving(false);
     }
   }
 
@@ -176,7 +202,7 @@ export default function SignupScreen({
     if (step === "terms") setStep("info");
     else if (step === "info") setStep("license");
     else if (step === "license") setStep("face");
-    else if (step === "face") setStep("done");
+    else if (step === "face") void completeSignup();
   }
   function goPrev() {
     if (step === "terms") return onBack();
@@ -192,7 +218,7 @@ export default function SignupScreen({
         <div className="hero-title">
           {name || "회원"}님, 가입을 환영해요!
         </div>
-        <div className="hero-sub">면허 정보와 얼굴 등록까지 모두 마쳤어요. 이제 탑승 전 재인증도 훨씬 빨라져요.</div>
+        <div className="hero-sub">면허 정보 등록을 마쳤어요. 얼굴 등록을 건너뛴 경우, 첫 대여 전 실시간 얼굴 인증이 필요해요.</div>
         <div className="card summary-card">
           <div className="summary-row">
             <span className="k">이름</span>
@@ -207,7 +233,7 @@ export default function SignupScreen({
             <span className="v">{licenseNumber}</span>
           </div>
         </div>
-        <button className="btn btn-primary hero-cta" onClick={onDone}>
+        <button className="btn btn-primary hero-cta" onClick={() => onDone(userId, name, licenseNumber, facePhoto)}>
           RE:Kick 시작하기
         </button>
       </div>
@@ -345,7 +371,7 @@ export default function SignupScreen({
             <input
               className="text-input"
               value={licenseNumber}
-              onChange={(e) => setLicenseNumber(e.target.value)}
+              onChange={(e) => { setLicenseNumber(e.target.value); setManualLicenseConfirmed(false); }}
               placeholder="12-34-567890-00"
             />
           </div>
@@ -354,15 +380,20 @@ export default function SignupScreen({
             <input
               className="text-input"
               value={licenseExpiry}
-              onChange={(e) => setLicenseExpiry(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(e) => { setLicenseExpiry(e.target.value.replace(/\D/g, "").slice(0, 8)); setManualLicenseConfirmed(false); }}
               placeholder="YYYYMMDD"
               inputMode="numeric"
             />
           </div>
 
+          <div className="license-methods" role="group" aria-label="면허 인증 방식">
+            <button className={`method-chip${licenseMethod === "scan" ? " active" : ""}`} onClick={() => { setLicenseMethod("scan"); setManualLicenseConfirmed(false); }}>카메라 스캔</button>
+            <button className={`method-chip${licenseMethod === "manual" ? " active" : ""}`} onClick={() => { setLicenseMethod("manual"); setLicenseVerified(false); setLicensePhoto(null); setLicenseError(null); }}>직접 입력</button>
+          </div>
+
           <div className="field">
-            <label className="field-label">면허증 촬영</label>
-            {licenseVerified && licensePhoto ? (
+            <label className="field-label">{licenseMethod === "scan" ? "면허증 촬영" : "수동 입력 확인"}</label>
+            {licenseMethod === "scan" && licenseVerified && licensePhoto ? (
               <div className="agree-row" style={{ borderBottom: "none" }}>
                 <img src={licensePhoto} className="thumb-preview" alt="" />
                 <span className="txt">면허증 촬영이 확인됐어요.</span>
@@ -370,7 +401,7 @@ export default function SignupScreen({
                   다시 촬영
                 </button>
               </div>
-            ) : (
+            ) : licenseMethod === "scan" ? (
               <>
                 <div className="viewfinder">
                   <CameraCapture ref={camRef} active={true} onError={setCameraError} />
@@ -385,11 +416,17 @@ export default function SignupScreen({
                 <button
                   className="btn btn-ghost"
                   disabled={licenseChecking || !!cameraError}
-                  onClick={() => captureAndCheck("license")}
+                  onClick={captureAndCheck}
                 >
                   {licenseChecking ? "판별 중…" : "면허증 스캔하기"}
                 </button>
               </>
+            ) : (
+              <div className="manual-license-card">
+                <div className="banner warn">카메라를 사용할 수 없거나 스캔이 실패한 경우, 면허증 실물을 보고 직접 입력할 수 있어요.</div>
+                <label className="manual-confirm"><input type="checkbox" checked={manualLicenseConfirmed} onChange={(e) => setManualLicenseConfirmed(e.target.checked)} /><span>입력한 면허 정보가 실물 면허증과 일치하며, 허위 입력 시 대여가 제한될 수 있음을 확인합니다.</span></label>
+                <span className="field-hint">대여 전 면허번호와 실시간 얼굴을 다시 확인합니다.</span>
+              </div>
             )}
           </div>
         </>
@@ -397,38 +434,18 @@ export default function SignupScreen({
 
       {step === "face" && (
         <>
-          <div className="banner warn">향후 대여할 때마다 이 사진으로 실시간 얼굴 대조를 진행해요. 정면을 바라보고 촬영해주세요.</div>
+          <div className="safety-alert" role="alert"><span>🔐</span><div><b>얼굴 등록은 탑승 전 본인 확인에만 사용됩니다.</b><br />등록 사진과 실시간 셀피를 비교해 무단 이용을 줄입니다.</div></div>
           {faceVerified && facePhoto ? (
-            <div className="agree-row" style={{ borderBottom: "none" }}>
-              <img src={facePhoto} className="thumb-preview" alt="" />
-              <span className="txt">얼굴 등록이 완료됐어요.</span>
-              <button className="btn-link" onClick={() => setFaceVerified(false)}>
-                다시 촬영
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="viewfinder">
-                <CameraCapture ref={camRef} active={true} onError={setCameraError} />
-                <span className="corner c-tl"></span>
-                <span className="corner c-tr"></span>
-                <span className="corner c-bl"></span>
-                <span className="corner c-br"></span>
-                {faceChecking && <div className="scanline"></div>}
-                {cameraError && <div className="camera-fallback">📷 {cameraError}</div>}
-              </div>
-              {faceError && <div className="field-hint error">{faceError}</div>}
-              <button className="btn btn-ghost" disabled={faceChecking || !!cameraError} onClick={() => captureAndCheck("face")}>
-                {faceChecking ? "판별 중…" : "얼굴 촬영하기"}
-              </button>
-            </>
-          )}
+            <div className="agree-row" style={{ borderBottom: "none" }}><img src={facePhoto} className="thumb-preview" alt="등록한 얼굴" /><span className="txt">기준 얼굴 등록이 완료됐어요.</span><button className="btn-link" onClick={() => setFaceVerified(false)}>다시 촬영</button></div>
+          ) : <><div className="face-guidance"><b>정면 얼굴을 등록해주세요</b><span>밝은 곳에서 마스크·모자를 벗고 정면을 바라보세요.</span></div><div className="viewfinder"><CameraCapture ref={camRef} active={true} onError={setCameraError} /><span className="corner c-tl" /><span className="corner c-tr" /><span className="corner c-bl" /><span className="corner c-br" />{faceChecking && <div className="scanline" />}{cameraError && <div className="camera-fallback">📷 {cameraError}</div>}</div>{faceError && <div className="field-hint error">{faceError}</div>}<button className="btn btn-ghost" disabled={faceChecking || !!cameraError} onClick={captureFace}>{faceChecking ? "등록 중…" : "기준 얼굴 등록하기"}</button></>}
+          {!faceVerified && <div className="banner warn">지금은 건너뛸 수 있지만, 첫 대여 전에는 얼굴 등록과 실시간 대조를 완료해야 합니다.</div>}
         </>
       )}
 
       <div style={{ flex: 1 }}></div>
-      <button className="btn btn-primary" disabled={!canGoNext} onClick={goNext}>
-        {step === "face" ? "가입 완료하기" : "다음"}
+      {signupError && <div className="field-hint error">{signupError}</div>}
+      <button className="btn btn-primary" disabled={!canGoNext || signupSaving} onClick={goNext}>
+        {signupSaving ? "회원 정보 저장 중…" : step === "face" ? (faceVerified ? "가입 완료하기" : "얼굴 등록 건너뛰고 가입 완료") : "다음"}
       </button>
     </div>
   );

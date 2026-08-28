@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import BottomNav, { TabKey } from "./BottomNav";
 import HomeButton from "./HomeButton";
 import { RIDE_HISTORY } from "../data/rides";
@@ -12,11 +15,31 @@ export default function MyPageScreen({
   onNavigate,
   onHome,
   toast,
+  riderName,
+  onUpdateName,
 }: {
   onNavigate: (tab: TabKey) => void;
   onHome: () => void;
   toast: (msg: string) => void;
+  riderName: string | null;
+  onUpdateName: (name: string) => void;
 }) {
+  const displayName = riderName?.trim() || "라이더";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(displayName);
+
+  function startEdit() {
+    setDraft(displayName);
+    setEditing(true);
+  }
+
+  function saveEdit() {
+    const trimmed = draft.trim();
+    if (!trimmed) { toast("이름을 입력해주세요."); return; }
+    onUpdateName(trimmed);
+    setEditing(false);
+  }
+
   return (
     <>
       <div className="app-main">
@@ -26,9 +49,27 @@ export default function MyPageScreen({
         </div>
 
         <div className="profile-row">
-          <div className="avatar-lg">민</div>
+          <div className="avatar-lg">{displayName.slice(0, 1)}</div>
           <div>
-            <div className="profile-name">김민서 님</div>
+            {editing ? (
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input
+                  className="text-input"
+                  style={{ padding: "6px 10px", fontSize: 14, width: 120 }}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter") saveEdit(); }}
+                  autoFocus
+                />
+                <button className="btn-link" onClick={saveEdit}>저장</button>
+                <button className="btn-link" onClick={() => setEditing(false)}>취소</button>
+              </div>
+            ) : (
+              <div className="profile-name">
+                {displayName} 님
+                <button className="btn-link" style={{ marginLeft: 6, fontSize: 11 }} onClick={startEdit}>수정</button>
+              </div>
+            )}
             <div className="profile-sub">RIDER · RK 시리즈 단골 이용자</div>
           </div>
         </div>

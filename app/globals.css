@@ -320,10 +320,6 @@ code {
 .splash-cta {
   width: 100%;
 }
-.splash-kakao {
-  background: #fee500;
-  color: #3c1e1e;
-}
 
 /* ---------- SCREEN HEADER ---------- */
 .page-head {
@@ -439,6 +435,45 @@ code {
   color: var(--block);
   border-color: rgba(224, 67, 46, 0.16);
 }
+.safety-alert {
+  display: flex;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid #f1c878;
+  border-left: 4px solid #e99b22;
+  border-radius: var(--r-md);
+  background: #fff8e8;
+  color: #714b0d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.safety-alert > span { font-size: 18px; line-height: 1.25; }
+.safety-alert b { color: #593806; font-size: 12.5px; }
+.face-guidance {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11.5px;
+}
+.face-guidance b { font-size: 12.5px; color: var(--ink); }
+.license-methods { display: flex; gap: 8px; }
+.method-chip { flex: 1; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink-dim); padding: 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.method-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.manual-license-card { display: flex; flex-direction: column; gap: 10px; }
+.manual-confirm { display: flex; gap: 9px; align-items: flex-start; padding: 11px 2px; color: var(--ink-dim); font-size: 12px; line-height: 1.55; cursor: pointer; }
+.manual-confirm input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); flex-shrink: 0; }
+.login-intro { display: flex; gap: 10px; padding: 13px; border: 1px solid var(--accent-border); border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink-dim); font-size: 12px; line-height: 1.55; }
+.login-intro > span { font-size: 20px; }
+.login-intro b { color: var(--ink); font-size: 13px; }
+.login-divider { display: flex; align-items: center; gap: 10px; color: var(--ink-muted); font-size: 11px; }
+.login-divider::before, .login-divider::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.google-login { border: 1px solid var(--line); background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.google-mark { color: #4285f4; font-size: 17px; font-family: Arial, sans-serif; font-weight: 800; }
+.google-note { color: var(--ink-muted); text-align: center; font-size: 10.5px; margin-top: -4px; }
 
 .btn {
   appearance: none;
